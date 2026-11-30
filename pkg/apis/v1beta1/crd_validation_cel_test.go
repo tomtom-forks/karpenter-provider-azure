@@ -340,6 +340,46 @@ var _ = Describe("CEL/Validation", func() {
 		})
 	})
 
+	Context("CustomImageTerm", func() {
+		DescribeTable("should validate distroName", func(distroName string, expected bool) {
+			nodeClass := &v1beta1.AKSNodeClass{
+				ObjectMeta: metav1.ObjectMeta{Name: strings.ToLower(randomdata.SillyName())},
+				Spec: v1beta1.AKSNodeClassSpec{
+					ImageFamily: lo.ToPtr(v1beta1.CustomImageFamily),
+					CustomImageTerm: v1beta1.CustomImageTerm{
+						GalleryName: "gallery",
+						Name:        "image",
+						DistroName:  distroName,
+					},
+				},
+			}
+			if expected {
+				Expect(env.Client.Create(ctx, nodeClass)).To(Succeed())
+			} else {
+				Expect(env.Client.Create(ctx, nodeClass)).ToNot(Succeed())
+			}
+		},
+			Entry("should accept Ubuntu 22.04 amd64", "aks-ubuntu-containerd-22.04-gen2", true),
+			Entry("should accept Ubuntu 22.04 arm64", "aks-ubuntu-arm64-containerd-22.04-gen2", true),
+			Entry("should accept Ubuntu 24.04 amd64", "aks-ubuntu-containerd-24.04-gen2", true),
+			Entry("should accept Ubuntu 24.04 arm64", "aks-ubuntu-arm64-containerd-24.04-gen2", true),
+			Entry("should reject an unknown distro", "aks-ubuntu-containerd-26.04-gen2", false),
+		)
+
+		It("should default distroName to Ubuntu 22.04 amd64", func() {
+			nodeClass := &v1beta1.AKSNodeClass{
+				ObjectMeta: metav1.ObjectMeta{Name: strings.ToLower(randomdata.SillyName())},
+				Spec: v1beta1.AKSNodeClassSpec{
+					ImageFamily:     lo.ToPtr(v1beta1.CustomImageFamily),
+					CustomImageTerm: v1beta1.CustomImageTerm{GalleryName: "gallery", Name: "image"},
+				},
+			}
+			Expect(env.Client.Create(ctx, nodeClass)).To(Succeed())
+			Expect(env.Client.Get(ctx, client.ObjectKeyFromObject(nodeClass), nodeClass)).To(Succeed())
+			Expect(nodeClass.Spec.CustomImageTerm.DistroName).To(Equal("aks-ubuntu-containerd-22.04-gen2"))
+		})
+	})
+
 	Context("Versions", func() {
 		DescribeTable("should require kubernetesVersion when nodeImageVersion is set", func(kubernetesVersion, nodeImageVersion *string, expected bool) {
 			nodeClass := &v1beta1.AKSNodeClass{
