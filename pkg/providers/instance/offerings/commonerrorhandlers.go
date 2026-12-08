@@ -60,8 +60,12 @@ var (
 	// TODO: If/when we factor in actual quota API usage in the future we may be able to get rid of this longer TTL and just rely on LowQuotaTTL.
 	SubscriptionQuotaReachedTTL = 1 * time.Hour
 	// AllocationFailureTTL is the TTL for offerings that returned an allocation failure from Azure. AllocationFailure usually means that there is a capacity
-	// crunch of some kind (for that zone, for that offering, etc). It's unlikely that the capacity crunch resolves itself in a very short amount of time, hence the longer TTL.
-	AllocationFailureTTL = 1 * time.Hour
+	// crunch of some kind (for that zone, for that offering, etc).
+	// TomTom fork: upstream uses 1h. Our nodepools pin a single SKU each, so once the zonal and regional offerings
+	// of that SKU fail, the whole nodepool is unschedulable for the full TTL even if Azure capacity returns within
+	// minutes (observed 2026-12-08 on aks-gha-hera: Dpds_v6 out for 07:03-08:03 UTC, pods pending up to 32 min).
+	// 10m matches LowQuotaTTL: retry often enough to notice returned capacity, without hammering a SKU that is still out.
+	AllocationFailureTTL = 10 * time.Minute
 	// SKUNotAvailableSpotTTL can happen if the SKU isn't available at all, OR if it's out of capacity for Spot.
 	// In the first case we'd ideally set a longer TTL like we do for on-demand below, but in the other case it may resolve more quickly,
 	// so we set a 1h TTL.
